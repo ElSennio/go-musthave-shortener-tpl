@@ -1,22 +1,22 @@
-package main
+package services
 
 import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"testing"
 
 	"github.com/stretchr/testify/assert"
-
-	"testing"
 )
 
 func TestGetMethod(t *testing.T) {
 	type want struct {
 		code        int
 		contentType string
-		srealURL    string
+		realURL     string
 	}
+
 	tests := []struct {
 		name    string
 		request string
@@ -29,7 +29,7 @@ func TestGetMethod(t *testing.T) {
 			want: want{
 				code:        http.StatusTemporaryRedirect,
 				contentType: "text/html; charset=utf-8",
-				srealURL:    "https://practicum.yandex.ru/",
+				realURL:     "https://practicum.yandex.ru/",
 			},
 			service: URLService{
 				urls: map[string]string{
@@ -37,14 +37,13 @@ func TestGetMethod(t *testing.T) {
 				},
 			},
 		},
-
 		{
 			name:    "unknown ID",
 			request: "http://localhost:8080/ddddd",
 			want: want{
 				code:        http.StatusNotFound,
 				contentType: "text/plain; charset=utf-8",
-				srealURL:    "",
+				realURL:     "",
 			},
 			service: URLService{
 				urls: map[string]string{
@@ -52,14 +51,13 @@ func TestGetMethod(t *testing.T) {
 				},
 			},
 		},
-
 		{
 			name:    "empty id '/'",
 			request: "http://localhost:8080/",
 			want: want{
-				code:        http.StatusNotFound,
+				code:        http.StatusBadRequest,
 				contentType: "text/plain; charset=utf-8",
-				srealURL:    "",
+				realURL:     "",
 			},
 			service: URLService{
 				urls: map[string]string{
@@ -67,14 +65,13 @@ func TestGetMethod(t *testing.T) {
 				},
 			},
 		},
-
 		{
 			name:    "several segments",
 			request: "http://localhost:8080/abc/def",
 			want: want{
-				code:        http.StatusNotFound,
+				code:        http.StatusBadRequest,
 				contentType: "text/plain; charset=utf-8",
-				srealURL:    "",
+				realURL:     "",
 			},
 			service: URLService{
 				urls: map[string]string{
@@ -82,14 +79,13 @@ func TestGetMethod(t *testing.T) {
 				},
 			},
 		},
-
 		{
 			name:    "several items in map",
 			request: "http://localhost:8080/dfaffdfg",
 			want: want{
 				code:        http.StatusTemporaryRedirect,
 				contentType: "text/html; charset=utf-8",
-				srealURL:    "https://practicum.yandex.ru/",
+				realURL:     "https://practicum.yandex.ru/",
 			},
 			service: URLService{
 				urls: map[string]string{
@@ -99,14 +95,13 @@ func TestGetMethod(t *testing.T) {
 				},
 			},
 		},
-
 		{
 			name:    "query parameters",
 			request: "http://localhost:8080/dfaffdfg?test=123",
 			want: want{
 				code:        http.StatusTemporaryRedirect,
 				contentType: "text/html; charset=utf-8",
-				srealURL:    "https://practicum.yandex.ru/",
+				realURL:     "https://practicum.yandex.ru/",
 			},
 			service: URLService{
 				urls: map[string]string{
@@ -115,24 +110,27 @@ func TestGetMethod(t *testing.T) {
 			},
 		},
 	}
+
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			request := httptest.NewRequest(http.MethodGet, test.request, nil)
-			// создаём новый Recorder
+			req := httptest.NewRequest(
+				http.MethodGet,
+				test.request,
+				nil,
+			)
 			w := httptest.NewRecorder()
 
-			mux := http.NewServeMux()
-			mux.HandleFunc("GET /{id}", test.service.getMethod)
+			router := NewRouter(&test.service)
+			router.ServeHTTP(w, req)
 
-			mux.ServeHTTP(w, request)
 			res := w.Result()
+			defer res.Body.Close()
 
 			assert.Equal(t, test.want.code, res.StatusCode)
-			assert.Equal(t, test.want.srealURL, res.Header.Get("Location"))
+			assert.Equal(t, test.want.realURL, res.Header.Get("Location"))
 			assert.Equal(t, test.want.contentType, res.Header.Get("Content-Type"))
 		})
 	}
-
 }
 
 func TestPostMethod(t *testing.T) {
@@ -142,6 +140,7 @@ func TestPostMethod(t *testing.T) {
 		body        string
 		contentType string
 	}
+
 	tests := []struct {
 		name        string
 		requestBody string
@@ -164,7 +163,6 @@ func TestPostMethod(t *testing.T) {
 				idGenerator: func() (string, error) { return "abc123", nil },
 			},
 		},
-
 		{
 			name:        "several items in map",
 			requestBody: "https://practicum.yandex.ru/",
@@ -181,13 +179,13 @@ func TestPostMethod(t *testing.T) {
 			service: URLService{
 				urls: map[string]string{
 					"sff":   "https://logo.com/",
-					"nvvnv": "https://wiki.com/"},
+					"nvvnv": "https://wiki.com/",
+				},
 				idGenerator: func() (string, error) { return "abc123", nil },
 			},
 		},
-
 		{
-			name:        "error wrong generateId() function",
+			name:        "error wrong generateID() function",
 			requestBody: "https://practicum.yandex.ru/",
 			want: want{
 				code:        http.StatusInternalServerError,
@@ -196,22 +194,42 @@ func TestPostMethod(t *testing.T) {
 				body:        "generation failed\n",
 			},
 			service: URLService{
+				urls: map[string]string{},
+				idGenerator: func() (string, error) {
+					return "", errors.New("generation failed")
+				},
+			},
+		},
+		{
+			name:        "empty request body",
+			requestBody: "",
+			want: want{
+				code:        http.StatusBadRequest,
+				contentType: "text/plain; charset=utf-8",
 				urls:        map[string]string{},
-				idGenerator: func() (string, error) { return "abc123", errors.New("generation failed") },
+				body:        "Empty URL\n",
+			},
+			service: URLService{
+				urls: map[string]string{},
+				idGenerator: func() (string, error) {
+					return "abc123", nil
+				},
 			},
 		},
 	}
 
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			request := httptest.NewRequest(http.MethodPost, "http://localhost:8080/", strings.NewReader(test.requestBody))
-			// создаём новый Recorder
+			req := httptest.NewRequest(
+				http.MethodPost,
+				"http://localhost:8080/",
+				strings.NewReader(test.requestBody),
+			)
 			w := httptest.NewRecorder()
 
-			mux := http.NewServeMux()
-			mux.HandleFunc("POST /{$}", test.service.postMethod)
+			router := NewRouter(&test.service)
+			router.ServeHTTP(w, req)
 
-			mux.ServeHTTP(w, request)
 			res := w.Result()
 			defer res.Body.Close()
 
@@ -219,6 +237,53 @@ func TestPostMethod(t *testing.T) {
 			assert.Equal(t, test.want.urls, test.service.urls)
 			assert.Equal(t, test.want.body, w.Body.String())
 			assert.Equal(t, test.want.contentType, res.Header.Get("Content-Type"))
+		})
+	}
+}
+
+func TestInvalidRoutes(t *testing.T) {
+
+	tests := []struct {
+		name   string
+		method string
+		path   string
+        body   string
+	}{
+		{
+			name:   "invalid path",
+			method: http.MethodGet,
+			path:   "http://localhost:8080/abc/def",
+			body:   "",
+		},
+
+		{
+			name:   "invalid method",
+			method: http.MethodDelete,
+			path:   "http://localhost:8080/",
+			body:   "",
+		},
+
+		{
+			name:   "invalid post test: empty body",
+			method: http.MethodPost,
+			path:   "http://localhost:8080/",
+			body:   "",
+		},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			req := httptest.NewRequest(test.method, test.path, strings.NewReader(test.body))
+			w := httptest.NewRecorder()
+
+			service := NewURLService()
+			router := NewRouter(service)
+			router.ServeHTTP(w, req)
+
+			res := w.Result()
+			defer res.Body.Close()
+
+			assert.Equal(t, http.StatusBadRequest, res.StatusCode)
 		})
 	}
 

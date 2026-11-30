@@ -10,16 +10,17 @@ import (
 	"strings"
 
 	"github.com/ElSennio/go-musthave-shortener-tpl/internal/config"
+	"github.com/ElSennio/go-musthave-shortener-tpl/internal/repository"
 )
 
 type URLService struct {
-	urls        map[string]string
+	urls        repository.URLStorage
 	idGenerator func() (string, error)
 }
 
-func NewURLService() *URLService {
+func NewURLService(storage repository.URLStorage) *URLService {
 	return &URLService{
-		urls: make(map[string]string),
+		urls: storage,
 	}
 }
 
@@ -45,8 +46,8 @@ func (service *URLService) generateID() (string, error) {
 func (service *URLService) getMethod(res http.ResponseWriter, req *http.Request) {
 	id := req.PathValue("id")
 
-	originalURL, exists := service.urls[id]
-	if !exists {
+	originalURL, error := service.urls.Find(id)
+	if error != nil {
 		http.NotFound(res, req)
 		return
 	}
@@ -62,12 +63,12 @@ func (service *URLService) postMethod(res http.ResponseWriter, req *http.Request
 	}
 
 	originalURL := string(data)
-    
+
 	if strings.TrimSpace(originalURL) == "" {
-        http.Error(res, "Empty URL", http.StatusBadRequest)
+		http.Error(res, "Empty URL", http.StatusBadRequest)
 		return
 	}
-    parsedURL, err := url.Parse(originalURL)
+	parsedURL, err := url.Parse(originalURL)
 	if err != nil || (parsedURL.Scheme != "http" && parsedURL.Scheme != "https") || parsedURL.Hostname() == "" {
 		http.Error(res, "Invalid URL", http.StatusBadRequest)
 		return
@@ -79,7 +80,11 @@ func (service *URLService) postMethod(res http.ResponseWriter, req *http.Request
 		return
 	}
 
-	service.urls[strID] = originalURL
+	err = service.urls.Save(strID, originalURL)
+	if err != nil {
+		http.Error(res, err.Error(), http.StatusInternalServerError)
+		return
+	}
 
 	body := config.ConfigFlags.BaseURL + "/" + strID
 

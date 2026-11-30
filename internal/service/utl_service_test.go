@@ -8,8 +8,24 @@ import (
 	"testing"
 
 	"github.com/ElSennio/go-musthave-shortener-tpl/internal/config"
+	"github.com/ElSennio/go-musthave-shortener-tpl/internal/repository"
 	"github.com/stretchr/testify/assert"
 )
+
+// Creates a storage and populates it with initial test data.
+func newTestStorage(t *testing.T, initialURLs map[string]string) *repository.MapURLStorage {
+	t.Helper()
+
+	storage := repository.NewMapURLStorage()
+
+	for id, originalURL := range initialURLs {
+		if err := storage.Save(id, originalURL); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	return storage
+}
 
 func TestGetMethod(t *testing.T) {
 	type want struct {
@@ -19,10 +35,10 @@ func TestGetMethod(t *testing.T) {
 	}
 
 	tests := []struct {
-		name    string
-		request string
-		want    want
-		service URLService
+		name        string
+		request     string
+		want        want
+		initialURLs map[string]string
 	}{
 		{
 			name:    "valid ID",
@@ -32,10 +48,8 @@ func TestGetMethod(t *testing.T) {
 				contentType: "text/html; charset=utf-8",
 				realURL:     "https://practicum.yandex.ru/",
 			},
-			service: URLService{
-				urls: map[string]string{
-					"dfaffdfg": "https://practicum.yandex.ru/",
-				},
+			initialURLs: map[string]string{
+				"dfaffdfg": "https://practicum.yandex.ru/",
 			},
 		},
 		{
@@ -46,10 +60,8 @@ func TestGetMethod(t *testing.T) {
 				contentType: "text/plain; charset=utf-8",
 				realURL:     "",
 			},
-			service: URLService{
-				urls: map[string]string{
-					"dfaffdfg": "https://practicum.yandex.ru/",
-				},
+			initialURLs: map[string]string{
+				"dfaffdfg": "https://practicum.yandex.ru/",
 			},
 		},
 		{
@@ -60,10 +72,8 @@ func TestGetMethod(t *testing.T) {
 				contentType: "text/plain; charset=utf-8",
 				realURL:     "",
 			},
-			service: URLService{
-				urls: map[string]string{
-					"dfaffdfg": "https://practicum.yandex.ru/",
-				},
+			initialURLs: map[string]string{
+				"dfaffdfg": "https://practicum.yandex.ru/",
 			},
 		},
 		{
@@ -74,10 +84,8 @@ func TestGetMethod(t *testing.T) {
 				contentType: "text/plain; charset=utf-8",
 				realURL:     "",
 			},
-			service: URLService{
-				urls: map[string]string{
-					"dfaffdfg": "https://practicum.yandex.ru/",
-				},
+			initialURLs: map[string]string{
+				"dfaffdfg": "https://practicum.yandex.ru/",
 			},
 		},
 		{
@@ -88,12 +96,10 @@ func TestGetMethod(t *testing.T) {
 				contentType: "text/html; charset=utf-8",
 				realURL:     "https://practicum.yandex.ru/",
 			},
-			service: URLService{
-				urls: map[string]string{
-					"kjhkjkj":  "https://logo.com/",
-					"dfaffdfg": "https://practicum.yandex.ru/",
-					"dfjfja":   "https://wiki.com/",
-				},
+			initialURLs: map[string]string{
+				"kjhkjkj":  "https://logo.com/",
+				"dfaffdfg": "https://practicum.yandex.ru/",
+				"dfjfja":   "https://wiki.com/",
 			},
 		},
 		{
@@ -104,24 +110,21 @@ func TestGetMethod(t *testing.T) {
 				contentType: "text/html; charset=utf-8",
 				realURL:     "https://practicum.yandex.ru/",
 			},
-			service: URLService{
-				urls: map[string]string{
-					"dfaffdfg": "https://practicum.yandex.ru/",
-				},
+			initialURLs: map[string]string{
+				"dfaffdfg": "https://practicum.yandex.ru/",
 			},
 		},
 	}
 
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			req := httptest.NewRequest(
-				http.MethodGet,
-				test.request,
-				nil,
-			)
+			storage := newTestStorage(t, test.initialURLs)
+			service := NewURLService(storage)
+			router := NewRouter(service)
+
+			req := httptest.NewRequest(http.MethodGet, test.request, nil)
 			w := httptest.NewRecorder()
 
-			router := NewRouter(&test.service)
 			router.ServeHTTP(w, req)
 
 			res := w.Result()
@@ -140,17 +143,21 @@ func TestPostMethod(t *testing.T) {
 		urls        map[string]string
 		body        string
 		contentType string
+		noNewURL    bool
 	}
 
 	tests := []struct {
 		name        string
 		requestBody string
+		initialURLs map[string]string
+		idGenerator func() (string, error)
 		want        want
-		service     URLService
 	}{
 		{
 			name:        "add new item in map",
 			requestBody: "https://practicum.yandex.ru/",
+			initialURLs: map[string]string{},
+			idGenerator: func() (string, error) { return "abc123", nil },
 			want: want{
 				code:        http.StatusCreated,
 				contentType: "text/plain",
@@ -159,14 +166,15 @@ func TestPostMethod(t *testing.T) {
 				},
 				body: "http://localhost:8080/abc123",
 			},
-			service: URLService{
-				urls:        map[string]string{},
-				idGenerator: func() (string, error) { return "abc123", nil },
-			},
 		},
 		{
 			name:        "several items in map",
 			requestBody: "https://practicum.yandex.ru/",
+			initialURLs: map[string]string{
+				"sff":   "https://logo.com/",
+				"nvvnv": "https://wiki.com/",
+			},
+			idGenerator: func() (string, error) { return "abc123", nil },
 			want: want{
 				code:        http.StatusCreated,
 				contentType: "text/plain",
@@ -177,73 +185,76 @@ func TestPostMethod(t *testing.T) {
 				},
 				body: "http://localhost:8080/abc123",
 			},
-			service: URLService{
-				urls: map[string]string{
-					"sff":   "https://logo.com/",
-					"nvvnv": "https://wiki.com/",
-				},
-				idGenerator: func() (string, error) { return "abc123", nil },
-			},
 		},
 		{
 			name:        "error wrong generateID() function",
 			requestBody: "https://practicum.yandex.ru/",
+			initialURLs: map[string]string{},
+			idGenerator: func() (string, error) {
+				return "", errors.New("generation failed")
+			},
 			want: want{
 				code:        http.StatusInternalServerError,
 				contentType: "text/plain; charset=utf-8",
 				urls:        map[string]string{},
 				body:        "generation failed\n",
-			},
-			service: URLService{
-				urls: map[string]string{},
-				idGenerator: func() (string, error) {
-					return "", errors.New("generation failed")
-				},
+				noNewURL:    true,
 			},
 		},
 		{
 			name:        "empty request body",
 			requestBody: "",
+			initialURLs: map[string]string{},
+			idGenerator: func() (string, error) {
+				return "abc123", nil
+			},
 			want: want{
 				code:        http.StatusBadRequest,
 				contentType: "text/plain; charset=utf-8",
 				urls:        map[string]string{},
 				body:        "Empty URL\n",
-			},
-			service: URLService{
-				urls: map[string]string{},
-				idGenerator: func() (string, error) {
-					return "abc123", nil
-				},
+				noNewURL:    true,
 			},
 		},
 	}
 
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			req := httptest.NewRequest(
-				http.MethodPost,
-				"http://localhost:8080/",
-				strings.NewReader(test.requestBody),
-			)
+			storage := newTestStorage(t, test.initialURLs)
+			service := NewURLService(storage)
+			service.idGenerator = test.idGenerator
+			router := NewRouter(service)
+
+			req := httptest.NewRequest(http.MethodPost, "http://localhost:8080/", strings.NewReader(test.requestBody))
 			w := httptest.NewRecorder()
 
-			router := NewRouter(&test.service)
 			router.ServeHTTP(w, req)
 
 			res := w.Result()
 			defer res.Body.Close()
 
 			assert.Equal(t, test.want.code, res.StatusCode)
-			assert.Equal(t, test.want.urls, test.service.urls)
 			assert.Equal(t, test.want.body, w.Body.String())
 			assert.Equal(t, test.want.contentType, res.Header.Get("Content-Type"))
+
+			// Check stored URLs using the public Find method.
+			for id, expectedURL := range test.want.urls {
+				actualURL, err := storage.Find(id)
+				if assert.NoError(t, err) {
+					assert.Equal(t, expectedURL, actualURL)
+				}
+			}
+
+			// Failed requests should not create a new short URL.
+			if test.want.noNewURL {
+				_, err := storage.Find("abc123")
+				assert.Error(t, err)
+			}
 		})
 	}
 }
 
 func TestInvalidRoutes(t *testing.T) {
-
 	tests := []struct {
 		name   string
 		method string
@@ -254,31 +265,28 @@ func TestInvalidRoutes(t *testing.T) {
 			name:   "invalid path",
 			method: http.MethodGet,
 			path:   "http://localhost:8080/abc/def",
-			body:   "",
 		},
-
 		{
 			name:   "invalid method",
 			method: http.MethodDelete,
 			path:   "http://localhost:8080/",
-			body:   "",
 		},
-
 		{
 			name:   "invalid post test: empty body",
 			method: http.MethodPost,
 			path:   "http://localhost:8080/",
-			body:   "",
 		},
 	}
 
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
+			storage := newTestStorage(t, nil)
+			service := NewURLService(storage)
+			router := NewRouter(service)
+
 			req := httptest.NewRequest(test.method, test.path, strings.NewReader(test.body))
 			w := httptest.NewRecorder()
 
-			service := NewURLService()
-			router := NewRouter(service)
 			router.ServeHTTP(w, req)
 
 			res := w.Result()
@@ -287,66 +295,59 @@ func TestInvalidRoutes(t *testing.T) {
 			assert.Equal(t, http.StatusBadRequest, res.StatusCode)
 		})
 	}
-
 }
 
 func TestCustomBaseURL(t *testing.T) {
 	oldBaseURL := config.ConfigFlags.BaseURL
-
 	config.ConfigFlags.BaseURL = "http://localhost:9090"
 
 	t.Cleanup(func() {
 		config.ConfigFlags.BaseURL = oldBaseURL
 	})
 
-	service := &URLService{
-		urls: make(map[string]string),
-		idGenerator: func() (string, error) {
-			return "abc123", nil
-		},
-	}
-
+	storage := newTestStorage(t, nil)
+	service := NewURLService(storage)
+	service.idGenerator = func() (string, error) { return "abc123", nil }
 	router := NewRouter(service)
 
-	req := httptest.NewRequest(
-		http.MethodPost,
-		"http://localhost:8080/",
-		strings.NewReader("https://practicum.yandex.ru/"),
-	)
-
+	req := httptest.NewRequest(http.MethodPost, "http://localhost:8080/", strings.NewReader("https://practicum.yandex.ru/"))
 	w := httptest.NewRecorder()
+
 	router.ServeHTTP(w, req)
 
 	assert.Equal(t, http.StatusCreated, w.Code)
-
 	assert.Equal(t, "http://localhost:9090/abc123", w.Body.String())
 }
 
 func TestPostGetMethod(t *testing.T) {
+	originalURL := "https://practicum.yandex.ru/"
+	hostURL := "http://localhost:8080/"
 
-	url := "https://practicum.yandex.ru/"
-	hostPath := "https://localhost:8080"
+	storage := newTestStorage(t, nil)
+	service := NewURLService(storage)
+	service.idGenerator = func() (string, error) { return "abc123", nil }
+	router := NewRouter(service)
 
-	reqPost := httptest.NewRequest(http.MethodPost, hostPath, strings.NewReader(url))
+	// POST: create a short URL.
+	reqPost := httptest.NewRequest(http.MethodPost, hostURL, strings.NewReader(originalURL))
 	wPost := httptest.NewRecorder()
 
-	service := URLService{
-		urls:        map[string]string{},
-		idGenerator: func() (string, error) { return "abc123", nil },
-	}
-
-	router := NewRouter(&service)
 	router.ServeHTTP(wPost, reqPost)
 
 	resPost := wPost.Result()
 	defer resPost.Body.Close()
 
 	assert.Equal(t, http.StatusCreated, resPost.StatusCode)
-	assert.Equal(t, map[string]string{"abc123": "https://practicum.yandex.ru/"}, service.urls)
-	assert.Equal(t, "http://localhost:8080/abc123", wPost.Body.String())
 
-	// create new request: Get method
+	savedURL, err := storage.Find("abc123")
+	if assert.NoError(t, err) {
+		assert.Equal(t, originalURL, savedURL)
+	}
+
 	urlFromPost := wPost.Body.String()
+	assert.Equal(t, "http://localhost:8080/abc123", urlFromPost)
+
+	// GET: follow the short URL from the POST response.
 	reqGet := httptest.NewRequest(http.MethodGet, urlFromPost, nil)
 	wGet := httptest.NewRecorder()
 
@@ -354,24 +355,31 @@ func TestPostGetMethod(t *testing.T) {
 
 	resGet := wGet.Result()
 	defer resGet.Body.Close()
-	assert.Equal(t, http.StatusTemporaryRedirect, resGet.StatusCode)
-	assert.Equal(t, url, resGet.Header.Get("Location"))
 
+	assert.Equal(t, http.StatusTemporaryRedirect, resGet.StatusCode)
+	assert.Equal(t, originalURL, resGet.Header.Get("Location"))
 }
 
 func TestInvalidURL(t *testing.T) {
+	invalidURLs := []string{"invalid url", "google.com", "https://", "12345"}
 
-	invalidURLS := []string{"invalid url", "google.com", "https://", "12345"}
+	for _, invalidURL := range invalidURLs {
+		t.Run(invalidURL, func(t *testing.T) {
+			storage := newTestStorage(t, nil)
+			service := NewURLService(storage)
+			service.idGenerator = func() (string, error) { return "abc123", nil }
+			router := NewRouter(service)
 
-	service := NewURLService()
-	router := NewRouter(service)
+			req := httptest.NewRequest(http.MethodPost, "http://localhost:8080/", strings.NewReader(invalidURL))
+			w := httptest.NewRecorder()
 
-	for _, urlPath := range invalidURLS {
-		req := httptest.NewRequest(http.MethodPost, "http://localhost:8080/", strings.NewReader(urlPath))
-		w := httptest.NewRecorder()
-		router.ServeHTTP(w, req)
+			router.ServeHTTP(w, req)
 
-		assert.Equal(t, http.StatusBadRequest, w.Code)
-		assert.Equal(t, "Invalid URL\n", w.Body.String())
+			assert.Equal(t, http.StatusBadRequest, w.Code)
+			assert.Equal(t, "Invalid URL\n", w.Body.String())
+
+			_, err := storage.Find("abc123")
+			assert.Error(t, err)
+		})
 	}
 }

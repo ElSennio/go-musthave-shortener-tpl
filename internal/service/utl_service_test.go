@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/ElSennio/go-musthave-shortener-tpl/internal/config"
 	"github.com/stretchr/testify/assert"
 )
 
@@ -247,7 +248,7 @@ func TestInvalidRoutes(t *testing.T) {
 		name   string
 		method string
 		path   string
-        body   string
+		body   string
 	}{
 		{
 			name:   "invalid path",
@@ -287,4 +288,90 @@ func TestInvalidRoutes(t *testing.T) {
 		})
 	}
 
+}
+
+func TestCustomBaseURL(t *testing.T) {
+	oldBaseURL := config.ConfigFlags.BaseURL
+
+	config.ConfigFlags.BaseURL = "http://localhost:9090"
+
+	t.Cleanup(func() {
+		config.ConfigFlags.BaseURL = oldBaseURL
+	})
+
+	service := &URLService{
+		urls: make(map[string]string),
+		idGenerator: func() (string, error) {
+			return "abc123", nil
+		},
+	}
+
+	router := NewRouter(service)
+
+	req := httptest.NewRequest(
+		http.MethodPost,
+		"http://localhost:8080/",
+		strings.NewReader("https://practicum.yandex.ru/"),
+	)
+
+	w := httptest.NewRecorder()
+	router.ServeHTTP(w, req)
+
+	assert.Equal(t, http.StatusCreated, w.Code)
+
+	assert.Equal(t, "http://localhost:9090/abc123", w.Body.String())
+}
+
+func TestPostGetMethod(t *testing.T) {
+
+	url := "https://practicum.yandex.ru/"
+	hostPath := "https://localhost:8080"
+
+	reqPost := httptest.NewRequest(http.MethodPost, hostPath, strings.NewReader(url))
+	wPost := httptest.NewRecorder()
+
+	service := URLService{
+		urls:        map[string]string{},
+		idGenerator: func() (string, error) { return "abc123", nil },
+	}
+
+	router := NewRouter(&service)
+	router.ServeHTTP(wPost, reqPost)
+
+	resPost := wPost.Result()
+	defer resPost.Body.Close()
+
+	assert.Equal(t, http.StatusCreated, resPost.StatusCode)
+	assert.Equal(t, map[string]string{"abc123": "https://practicum.yandex.ru/"}, service.urls)
+	assert.Equal(t, "http://localhost:8080/abc123", wPost.Body.String())
+
+	// create new request: Get method
+	urlFromPost := wPost.Body.String()
+	reqGet := httptest.NewRequest(http.MethodGet, urlFromPost, nil)
+	wGet := httptest.NewRecorder()
+
+	router.ServeHTTP(wGet, reqGet)
+
+	resGet := wGet.Result()
+	defer resGet.Body.Close()
+	assert.Equal(t, http.StatusTemporaryRedirect, resGet.StatusCode)
+	assert.Equal(t, url, resGet.Header.Get("Location"))
+
+}
+
+func TestInvalidURL(t *testing.T) {
+
+	invalidURLS := []string{"invalid url", "google.com", "https://", "12345"}
+
+	service := NewURLService()
+	router := NewRouter(service)
+
+	for _, urlPath := range invalidURLS {
+		req := httptest.NewRequest(http.MethodPost, "http://localhost:8080/", strings.NewReader(urlPath))
+		w := httptest.NewRecorder()
+		router.ServeHTTP(w, req)
+
+		assert.Equal(t, http.StatusBadRequest, w.Code)
+		assert.Equal(t, "Invalid URL\n", w.Body.String())
+	}
 }

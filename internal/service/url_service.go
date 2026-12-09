@@ -9,18 +9,19 @@ import (
 	"net/url"
 	"strings"
 
-	"github.com/ElSennio/go-musthave-shortener-tpl/internal/config"
 	"github.com/ElSennio/go-musthave-shortener-tpl/internal/repository"
 )
 
 type URLService struct {
 	urls        repository.URLStorage
+	baseURL     string
 	idGenerator func() (string, error)
 }
 
-func NewURLService(storage repository.URLStorage) *URLService {
+func NewURLService(storage repository.URLStorage, baseURL string) *URLService {
 	return &URLService{
-		urls: storage,
+		urls:    storage,
+		baseURL: strings.TrimRight(baseURL, "/"),
 	}
 }
 
@@ -86,7 +87,7 @@ func (service *URLService) postMethod(res http.ResponseWriter, req *http.Request
 		return
 	}
 
-	body := config.ConfigFlags.BaseURL + "/" + strID
+	body := service.baseURL + "/" + strID
 
 	res.Header().Set("Content-Type", "text/plain")
 	res.WriteHeader(http.StatusCreated)

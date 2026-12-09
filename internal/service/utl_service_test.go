@@ -7,10 +7,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/ElSennio/go-musthave-shortener-tpl/internal/config"
 	"github.com/ElSennio/go-musthave-shortener-tpl/internal/repository"
 	"github.com/stretchr/testify/assert"
 )
+
+const testBaseURL = "http://localhost:8080"
 
 // Creates a storage and populates it with initial test data.
 func newTestStorage(t *testing.T, initialURLs map[string]string) *repository.MapURLStorage {
@@ -119,7 +120,7 @@ func TestGetMethod(t *testing.T) {
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			storage := newTestStorage(t, test.initialURLs)
-			service := NewURLService(storage)
+			service := NewURLService(storage, testBaseURL)
 			router := NewRouter(service)
 
 			req := httptest.NewRequest(http.MethodGet, test.request, nil)
@@ -221,7 +222,7 @@ func TestPostMethod(t *testing.T) {
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			storage := newTestStorage(t, test.initialURLs)
-			service := NewURLService(storage)
+			service := NewURLService(storage, testBaseURL)
 			service.idGenerator = test.idGenerator
 			router := NewRouter(service)
 
@@ -281,7 +282,7 @@ func TestInvalidRoutes(t *testing.T) {
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			storage := newTestStorage(t, nil)
-			service := NewURLService(storage)
+			service := NewURLService(storage, testBaseURL)
 			router := NewRouter(service)
 
 			req := httptest.NewRequest(test.method, test.path, strings.NewReader(test.body))
@@ -298,15 +299,8 @@ func TestInvalidRoutes(t *testing.T) {
 }
 
 func TestCustomBaseURL(t *testing.T) {
-	oldBaseURL := config.ConfigFlags.BaseURL
-	config.ConfigFlags.BaseURL = "http://localhost:9090"
-
-	t.Cleanup(func() {
-		config.ConfigFlags.BaseURL = oldBaseURL
-	})
-
 	storage := newTestStorage(t, nil)
-	service := NewURLService(storage)
+	service := NewURLService(storage, "http://localhost:9090")
 	service.idGenerator = func() (string, error) { return "abc123", nil }
 	router := NewRouter(service)
 
@@ -324,7 +318,7 @@ func TestPostGetMethod(t *testing.T) {
 	hostURL := "http://localhost:8080/"
 
 	storage := newTestStorage(t, nil)
-	service := NewURLService(storage)
+	service := NewURLService(storage, testBaseURL)
 	service.idGenerator = func() (string, error) { return "abc123", nil }
 	router := NewRouter(service)
 
@@ -366,7 +360,7 @@ func TestInvalidURL(t *testing.T) {
 	for _, invalidURL := range invalidURLs {
 		t.Run(invalidURL, func(t *testing.T) {
 			storage := newTestStorage(t, nil)
-			service := NewURLService(storage)
+			service := NewURLService(storage, testBaseURL)
 			service.idGenerator = func() (string, error) { return "abc123", nil }
 			router := NewRouter(service)
 

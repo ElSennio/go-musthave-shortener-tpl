@@ -3,8 +3,12 @@ package main
 import (
 	"fmt"
 	"net/http"
+	"os"
+
+	"log/slog"
 
 	"github.com/ElSennio/go-musthave-shortener-tpl/internal/config"
+	"github.com/ElSennio/go-musthave-shortener-tpl/internal/logger"
 	"github.com/ElSennio/go-musthave-shortener-tpl/internal/repository"
 	"github.com/ElSennio/go-musthave-shortener-tpl/internal/service"
 )
@@ -18,11 +22,18 @@ func main() {
 	}
 
 	storage := repository.NewMapURLStorage()
-	service := services.NewURLService(storage, cfg.BaseURL)
-	router := services.NewRouter(service)
+	urlService := service.NewURLService(storage, cfg.BaseURL)
+	router := service.NewRouter(urlService)
 
 	fmt.Printf("Server started work at address %s and base URL %s", cfg.ServerAddress, cfg.BaseURL)
-	err = http.ListenAndServe(cfg.ServerAddress, router)
+
+	reqLog := slog.New(
+		slog.NewTextHandler(os.Stdout, nil),
+	)
+
+	logRouter := logger.RequestLogger(reqLog, router)
+
+	err = http.ListenAndServe(cfg.ServerAddress, logRouter)
 	if err != nil {
 		panic(err)
 	}

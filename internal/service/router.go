@@ -10,6 +10,7 @@ func NewRouter(service *URLService) http.Handler {
 	r := chi.NewRouter()
 
 	r.Post("/", service.postMethod)
+	r.Post("/api/shorten", service.postJsonBodyMethod)
 	r.Get("/{id}", service.getMethod)
 
 	r.NotFound(badRequest)

@@ -9,6 +9,8 @@ import (
 	"net/url"
 	"strings"
 
+	"encoding/json"
+
 	"github.com/ElSennio/go-musthave-shortener-tpl/internal/repository"
 )
 
@@ -92,4 +94,52 @@ func (service *URLService) postMethod(res http.ResponseWriter, req *http.Request
 	res.Header().Set("Content-Type", "text/plain")
 	res.WriteHeader(http.StatusCreated)
 	fmt.Fprint(res, body)
+}
+
+type requestJsonBodyType struct {
+	Url string `json:"url"`
+}
+
+type resultJsonBodyType struct {
+	Result string `json:"result"`
+}
+
+func (service *URLService) postJsonBodyMethod(res http.ResponseWriter, req *http.Request) {
+	var jsonReqBody requestJsonBodyType
+
+	if err := json.NewDecoder(req.Body).Decode(&jsonReqBody); err != nil {
+		http.Error(res, err.Error(), http.StatusBadRequest)
+		return
+	}
+	originalURL := jsonReqBody.Url
+
+	if strings.TrimSpace(originalURL) == "" {
+		http.Error(res, "Empty URL", http.StatusBadRequest)
+		return
+	}
+	parsedURL, err := url.Parse(originalURL)
+	if err != nil || (parsedURL.Scheme != "http" && parsedURL.Scheme != "https") || parsedURL.Hostname() == "" {
+		http.Error(res, "Invalid URL", http.StatusBadRequest)
+		return
+	}
+
+	strID, err := service.generateID()
+	if err != nil {
+		http.Error(res, err.Error(), http.StatusInternalServerError)
+		return
+	}
+
+	err = service.urls.Save(strID, originalURL)
+	if err != nil {
+		http.Error(res, err.Error(), http.StatusInternalServerError)
+		return
+	}
+
+	body := service.baseURL + "/" + strID
+
+	res.Header().Set("Content-Type", "application/json")
+	res.WriteHeader(http.StatusCreated)
+
+	jsonResultBody := resultJsonBodyType{Result: body}
+	json.NewEncoder(res).Encode(jsonResultBody)
 }

@@ -25,7 +25,7 @@ func main() {
 	urlService := service.NewURLService(storage, cfg.BaseURL)
 	router := service.NewRouter(urlService)
 
-	fmt.Printf("Server started work at address %s and base URL %s", cfg.ServerAddress, cfg.BaseURL)
+	fmt.Printf("Server started work at address %s and base URL %s \n", cfg.ServerAddress, cfg.BaseURL)
 
 	reqLog := slog.New(
 		slog.NewTextHandler(os.Stdout, nil),

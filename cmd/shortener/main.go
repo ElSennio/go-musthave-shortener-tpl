@@ -11,14 +11,15 @@ import (
 	"github.com/ElSennio/go-musthave-shortener-tpl/internal/logger"
 	"github.com/ElSennio/go-musthave-shortener-tpl/internal/repository"
 	"github.com/ElSennio/go-musthave-shortener-tpl/internal/service"
+	"github.com/ElSennio/go-musthave-shortener-tpl/internal/compress"
 )
 
 func main() {
 	cfg, err := config.Load()
 
 	if err != nil {
-		fmt.Errorf("problem with the progmar configuration")
-		panic(err)
+		slog.Error("problem with the program configuration", "error", err)
+		os.Exit(1)
 	}
 
 	storage := repository.NewMapURLStorage()
@@ -31,7 +32,7 @@ func main() {
 		slog.NewTextHandler(os.Stdout, nil),
 	)
 
-	logRouter := logger.RequestLogger(reqLog, router)
+	logRouter := logger.RequestLogger(reqLog, compress.GzipMiddleware(router))
 
 	err = http.ListenAndServe(cfg.ServerAddress, logRouter)
 	if err != nil {

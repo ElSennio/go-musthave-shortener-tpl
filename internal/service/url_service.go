@@ -46,7 +46,7 @@ func (service *URLService) generateID() (string, error) {
 	return generateID()
 }
 
-func (service *URLService) getMethod(res http.ResponseWriter, req *http.Request) {
+func (service *URLService) redirect(res http.ResponseWriter, req *http.Request) {
 	id := req.PathValue("id")
 
 	originalURL, error := service.urls.Find(id)
@@ -58,7 +58,7 @@ func (service *URLService) getMethod(res http.ResponseWriter, req *http.Request)
 	http.Redirect(res, req, originalURL, http.StatusTemporaryRedirect)
 }
 
-func (service *URLService) postMethod(res http.ResponseWriter, req *http.Request) {
+func (service *URLService) shortenText(res http.ResponseWriter, req *http.Request) {
 	data, err := io.ReadAll(req.Body)
 	if err != nil {
 		http.Error(res, err.Error(), http.StatusBadRequest)
@@ -104,7 +104,7 @@ type resultJsonBodyType struct {
 	Result string `json:"result"`
 }
 
-func (service *URLService) postJsonBodyMethod(res http.ResponseWriter, req *http.Request) {
+func (service *URLService) shortenJSON(res http.ResponseWriter, req *http.Request) {
 	var jsonReqBody requestJsonBodyType
 
 	if err := json.NewDecoder(req.Body).Decode(&jsonReqBody); err != nil {

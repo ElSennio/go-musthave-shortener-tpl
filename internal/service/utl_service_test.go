@@ -7,17 +7,17 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/ElSennio/go-musthave-shortener-tpl/internal/repository"
+	"github.com/ElSennio/go-musthave-shortener-tpl/internal/storage"
 	"github.com/stretchr/testify/assert"
 )
 
 const testBaseURL = "http://localhost:8080"
 
 // Creates a storage and populates it with initial test data.
-func newTestStorage(t *testing.T, initialURLs map[string]string) *repository.MapURLStorage {
+func newTestStorage(t *testing.T, initialURLs map[string]string) *storage.MemoryStorage {
 	t.Helper()
 
-	storage := repository.NewMapURLStorage()
+	storage := storage.NewMemoryStorage()
 
 	for id, originalURL := range initialURLs {
 		if err := storage.Save(id, originalURL); err != nil {

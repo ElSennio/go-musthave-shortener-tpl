@@ -1,50 +1,55 @@
 package main
 
 import (
-	"fmt"
 	"net/http"
 	"os"
 
 	"log/slog"
 
+	"github.com/ElSennio/go-musthave-shortener-tpl/internal/compress"
 	"github.com/ElSennio/go-musthave-shortener-tpl/internal/config"
 	"github.com/ElSennio/go-musthave-shortener-tpl/internal/logger"
-	"github.com/ElSennio/go-musthave-shortener-tpl/internal/repository"
 	"github.com/ElSennio/go-musthave-shortener-tpl/internal/service"
-	"github.com/ElSennio/go-musthave-shortener-tpl/internal/compress"
+	"github.com/ElSennio/go-musthave-shortener-tpl/internal/storage"
 )
 
 func main() {
+	log := slog.New(slog.NewTextHandler(os.Stdout, nil))
 	cfg, err := config.Load()
 
 	if err != nil {
-		slog.Error("problem with the program configuration", "error", err)
+		log.Error("problem with the program configuration", "error", err)
 		os.Exit(1)
 	}
 
-	storage := repository.NewMapURLStorage()
-	fileName := "short_urls.json"
-	fileStorage, err := repository.NewFileURLDecorator(fileName, storage)
-	
-	if err != nil {
-		fmt.Println(err)
-		return
+	var urlStorage storage.URLStorage = storage.NewMemoryStorage()
+	if cfg.FileStoragePath != "" {
+		fileStorage, err := storage.NewFileStorage(cfg.FileStoragePath, urlStorage)
+
+		if err != nil {
+			log.Error("failed to initialize file storage",
+				"error", err,
+				"storage_file", cfg.FileStoragePath,
+			)
+			os.Exit(1)
+		}
+		defer fileStorage.Close()
+		urlStorage = fileStorage
 	}
-	defer fileStorage.Close()
-	
-	urlService := service.NewURLService(fileStorage, cfg.BaseURL)
+
+	urlService := service.NewURLService(urlStorage, cfg.BaseURL)
 	router := service.NewRouter(urlService)
 
-	fmt.Printf("Server started work at address %s and base URL %s \n", cfg.ServerAddress, cfg.BaseURL)
-
-	reqLog := slog.New(
-		slog.NewTextHandler(os.Stdout, nil),
+	log.Info("sever started",
+		"address", cfg.ServerAddress,
+		"base_url", cfg.BaseURL,
+		"storage file", cfg.FileStoragePath,
 	)
 
-	logRouter := logger.RequestLogger(reqLog, compress.GzipMiddleware(router))
+	logRouter := logger.RequestLogger(log, compress.GzipMiddleware(router))
 
 	err = http.ListenAndServe(cfg.ServerAddress, logRouter)
 	if err != nil {
-		panic(err)
+		log.Error("server stopped with error", "error", err)
 	}
 }

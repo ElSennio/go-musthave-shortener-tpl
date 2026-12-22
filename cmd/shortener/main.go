@@ -23,7 +23,16 @@ func main() {
 	}
 
 	storage := repository.NewMapURLStorage()
-	urlService := service.NewURLService(storage, cfg.BaseURL)
+	fileName := "short_urls.json"
+	fileStorage, err := repository.NewFileURLDecorator(fileName, storage)
+	
+	if err != nil {
+		fmt.Println(err)
+		return
+	}
+	defer fileStorage.Close()
+	
+	urlService := service.NewURLService(fileStorage, cfg.BaseURL)
 	router := service.NewRouter(urlService)
 
 	fmt.Printf("Server started work at address %s and base URL %s \n", cfg.ServerAddress, cfg.BaseURL)

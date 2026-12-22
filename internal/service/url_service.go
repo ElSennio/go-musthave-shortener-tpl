@@ -11,16 +11,16 @@ import (
 
 	"encoding/json"
 
-	"github.com/ElSennio/go-musthave-shortener-tpl/internal/repository"
+	"github.com/ElSennio/go-musthave-shortener-tpl/internal/storage"
 )
 
 type URLService struct {
-	urls        repository.URLStorage
+	urls        storage.URLStorage
 	baseURL     string
 	idGenerator func() (string, error)
 }
 
-func NewURLService(storage repository.URLStorage, baseURL string) *URLService {
+func NewURLService(storage storage.URLStorage, baseURL string) *URLService {
 	return &URLService{
 		urls:    storage,
 		baseURL: strings.TrimRight(baseURL, "/"),

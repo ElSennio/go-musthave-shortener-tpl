@@ -35,3 +35,7 @@ func (storage *MemoryStorage) Find(key string) (string, error) {
 
 	return data, nil
 }
+
+func (storage *MemoryStorage) Len() int {
+	return len(storage.urls)
+}

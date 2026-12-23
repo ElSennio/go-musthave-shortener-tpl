@@ -354,6 +354,115 @@ func TestPostGetMethod(t *testing.T) {
 	assert.Equal(t, originalURL, resGet.Header.Get("Location"))
 }
 
+func TestShortenJSON(t *testing.T) {
+	type want struct {
+		code        int
+		urls        map[string]string
+		body        string
+		contentType string
+		noNewURL    bool
+	}
+
+	tests := []struct {
+		name        string
+		requestBody string
+		initialURLs map[string]string
+		idGenerator func() (string, error)
+		want        want
+	}{
+		{
+			name:        "add new item in map",
+			requestBody: `{"url": "https://practicum.yandex.ru/"}`,
+			initialURLs: map[string]string{},
+			idGenerator: func() (string, error) { return "abc123", nil },
+			want: want{
+				code:        http.StatusCreated,
+				contentType: "application/json",
+				urls: map[string]string{
+					"abc123": "https://practicum.yandex.ru/",
+				},
+				body: `{"result": "http://localhost:8080/abc123"}`,
+			},
+		},
+		{
+			name:        "several items in map",
+			requestBody: "https://practicum.yandex.ru/",
+			initialURLs: map[string]string{
+				"sff":   "https://logo.com/",
+				"nvvnv": "https://wiki.com/",
+			},
+			idGenerator: func() (string, error) { return "abc123", nil },
+			want: want{
+				code:         http.StatusCreated,
+				contentType: "application/json",
+				urls: map[string]string{
+					"sff":    "https://logo.com/",
+					"abc123": "https://practicum.yandex.ru/",
+					"nvvnv":  "https://wiki.com/",
+				},
+				body: "http://localhost:8080/abc123",
+			},
+		},
+		{
+			name:        "error wrong generateID() function",
+			requestBody: "https://practicum.yandex.ru/",
+			initialURLs: map[string]string{},
+			idGenerator: func() (string, error) {
+				return "", errors.New("generation failed")
+			},
+			want: want{
+				code:        http.StatusInternalServerError,
+				contentType: "text/plain; charset=utf-8",
+				urls:        map[string]string{},
+				body:        "generation failed\n",
+				noNewURL:    true,
+			},
+		},
+	}
+
+	for _, test := range tests {
+		checker := func(t *testing.T) {
+			storage := newTestStorage(t, test.initialURLs)
+			service := NewURLService(storage, testBaseURL)
+			service.idGenerator = test.idGenerator
+			router := NewRouter(service)
+
+			req := httptest.NewRequest(http.MethodPost, "http://localhost:8080/api/shorten", strings.NewReader(test.requestBody))
+			w := httptest.NewRecorder()
+
+			router.ServeHTTP(w, req)
+
+			res := w.Result()
+
+			defer res.Body.Close()
+
+			assert.Equal(t, test.want.code, res.StatusCode)
+			assert.JSONEq(t, test.want.body, w.Body.String())
+			assert.Equal(t, test.want.contentType, res.Header.Get("Content-Type"))
+
+			wantURLs := test.want.urls
+			// Check stored URLs using the public Find method, urls is a private field
+			assert.Equal(t, len(wantURLs), storage.Len())
+			for id, wantURL := range wantURLs {
+				gotURL, err := storage.Find(id)
+				if assert.NoError(t, err) {
+					assert.Equal(t, wantURL, gotURL)
+				}
+			}
+
+			// Failed requests should not create a new short URL.
+			if test.want.noNewURL {
+				_, err := storage.Find("abc123")
+				assert.Error(t, err)
+			}
+
+		}
+
+		t.Run(test.name, checker)
+	}
+
+}
+
 func TestInvalidURL(t *testing.T) {
 	invalidURLs := []string{"invalid url", "google.com", "https://", "12345"}
 

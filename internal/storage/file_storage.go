@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io"
 	"os"
+	"sync"
 )
 
 type fileData struct {
@@ -15,13 +16,15 @@ type fileData struct {
 
 type FileStorage struct {
 	URLStorage
-	file *os.File
+	mu       sync.Mutex
+	file     *os.File
 	nextUUID int
 	encoder  *json.Encoder
 }
 
-
 func (fs *FileStorage) Save(key string, data string) error {
+	fs.mu.Lock()
+	defer fs.mu.Unlock()
 
 	_, err := fs.URLStorage.Find(key)
 	if err != ErrNotFound {
@@ -49,8 +52,10 @@ func (fs *FileStorage) Save(key string, data string) error {
 	return nil
 }
 
-
 func (fs *FileStorage) Close() error {
+	fs.mu.Lock()
+	defer fs.mu.Unlock()
+
 	return fs.file.Close()
 }
 

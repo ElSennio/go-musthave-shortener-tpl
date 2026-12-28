@@ -1,6 +1,9 @@
 package storage
 
+import "sync"
+
 type MemoryStorage struct {
+	mu   sync.RWMutex
 	urls map[string]string
 }
 
@@ -11,6 +14,8 @@ func NewMemoryStorage() *MemoryStorage {
 }
 
 func (storage *MemoryStorage) Save(key string, data string) error {
+	storage.mu.Lock()
+	defer storage.mu.Unlock()
 
 	if _, exists := storage.urls[key]; exists {
 		return ErrURLAlreadyExist
@@ -22,6 +27,9 @@ func (storage *MemoryStorage) Save(key string, data string) error {
 }
 
 func (storage *MemoryStorage) Find(key string) (string, error) {
+	storage.mu.RLock()
+	defer storage.mu.RUnlock()
+
 	data, ok := storage.urls[key]
 	if !ok {
 		return "", ErrNotFound
@@ -31,5 +39,8 @@ func (storage *MemoryStorage) Find(key string) (string, error) {
 }
 
 func (storage *MemoryStorage) Len() int {
+	storage.mu.RLock()
+	defer storage.mu.RUnlock()
+
 	return len(storage.urls)
 }

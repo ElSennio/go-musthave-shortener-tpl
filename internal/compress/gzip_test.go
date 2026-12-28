@@ -90,13 +90,25 @@ func TestGzipMiddleWareCompress(t *testing.T) {
 		{
 			name:           "don't compress JSON response when client doesn't accept gzip",
 			acceptEncoding: "",
-			contentType:    "text/plain",
+			contentType:    "application/json",
 			serverBody:     `{"result":"http://localhost:8080/abc"}`,
 			makeCompress:   false,
 			want: clientWant{
-				status:          http.StatusOK,                            // какой статус клиент получает
-				contentEncoding: "",                                       // какой тип клиент получает
-				clientBody:      `{"result":"http://localhost:8080/abc"}`, // результат после разархивирования
+				status:          http.StatusOK,
+				contentEncoding: "",
+				clientBody:      `{"result":"http://localhost:8080/abc"}`,
+			},
+		},
+		{
+			name:           "don't compress plain text response even when client accepts gzip",
+			acceptEncoding: "gzip",
+			contentType:    "text/plain",
+			serverBody:     `http://localhost:8080/abc`,
+			makeCompress:   false,
+			want: clientWant{
+				status:          http.StatusOK,
+				contentEncoding: "",
+				clientBody:      `http://localhost:8080/abc`,
 			},
 		},
 	}

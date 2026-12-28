@@ -96,22 +96,22 @@ func (service *URLService) shortenText(res http.ResponseWriter, req *http.Reques
 	fmt.Fprint(res, body)
 }
 
-type requestJsonBodyType struct {
-	Url string `json:"url"`
+type requestJSONBodyType struct {
+	URL string `json:"url"`
 }
 
-type resultJsonBodyType struct {
+type resultJSONBodyType struct {
 	Result string `json:"result"`
 }
 
 func (service *URLService) shortenJSON(res http.ResponseWriter, req *http.Request) {
-	var jsonReqBody requestJsonBodyType
+	var jsonReqBody requestJSONBodyType
 
 	if err := json.NewDecoder(req.Body).Decode(&jsonReqBody); err != nil {
 		http.Error(res, err.Error(), http.StatusBadRequest)
 		return
 	}
-	originalURL := jsonReqBody.Url
+	originalURL := jsonReqBody.URL
 
 	if strings.TrimSpace(originalURL) == "" {
 		http.Error(res, "Empty URL", http.StatusBadRequest)
@@ -140,6 +140,6 @@ func (service *URLService) shortenJSON(res http.ResponseWriter, req *http.Reques
 	res.Header().Set("Content-Type", "application/json")
 	res.WriteHeader(http.StatusCreated)
 
-	jsonResultBody := resultJsonBodyType{Result: body}
+	jsonResultBody := resultJSONBodyType{Result: body}
 	json.NewEncoder(res).Encode(jsonResultBody)
 }

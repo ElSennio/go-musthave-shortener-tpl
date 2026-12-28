@@ -35,10 +35,12 @@ func (fs *FileStorage) Save(key string, data string) error {
 		OriginalURL: data,
 	}
 
+	// кодируем и сохраняем в файл
 	if err := fs.encoder.Encode(&record); err != nil {
 		return err
 	}
 
+	// одновременно сохраняем и в мапу
 	if err := fs.storage.Save(key, data); err != nil {
 		return err
 

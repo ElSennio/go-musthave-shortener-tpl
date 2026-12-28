@@ -14,17 +14,16 @@ type fileData struct {
 }
 
 type FileStorage struct {
-	file     *os.File
-	storage  URLStorage
+	URLStorage
+	file *os.File
 	nextUUID int
 	encoder  *json.Encoder
 }
 
-var ErrURLAlreadyExist = errors.New("try to save existed shorten URL")
 
 func (fs *FileStorage) Save(key string, data string) error {
 
-	_, err := fs.storage.Find(key)
+	_, err := fs.URLStorage.Find(key)
 	if err != ErrNotFound {
 		return ErrURLAlreadyExist
 	}
@@ -41,7 +40,7 @@ func (fs *FileStorage) Save(key string, data string) error {
 	}
 
 	// одновременно сохраняем и в мапу
-	if err := fs.storage.Save(key, data); err != nil {
+	if err := fs.URLStorage.Save(key, data); err != nil {
 		return err
 
 	}
@@ -50,9 +49,7 @@ func (fs *FileStorage) Save(key string, data string) error {
 	return nil
 }
 
-func (fs *FileStorage) Find(key string) (string, error) {
-	return fs.storage.Find(key)
-}
+
 func (fs *FileStorage) Close() error {
 	return fs.file.Close()
 }
@@ -64,7 +61,7 @@ func NewFileStorage(fileName string, storage URLStorage) (*FileStorage, error) {
 		return nil, err
 	}
 
-	fs := &FileStorage{file: file, storage: storage, encoder: json.NewEncoder(file), nextUUID: 1}
+	fs := &FileStorage{file: file, URLStorage: storage, encoder: json.NewEncoder(file), nextUUID: 1}
 	decoder := json.NewDecoder(fs.file)
 	for {
 		var data fileData

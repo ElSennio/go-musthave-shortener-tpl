@@ -39,6 +39,7 @@ func TestFileStorageSave(t *testing.T) {
 	require.NoError(t, json.Unmarshal([]byte(fileLines[0]), &firstRecord))
 	require.NoError(t, json.Unmarshal([]byte(fileLines[1]), &secondRecord))
 
+	// делаем проверку десериализованных объектов а не строк
 	assert.Equal(t, fileData{
 		UUID:        1,
 		ShortURL:    "abc12345",

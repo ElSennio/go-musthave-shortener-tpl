@@ -1,4 +1,4 @@
-package services
+package service
 
 import (
 	"net/http"
@@ -9,8 +9,9 @@ import (
 func NewRouter(service *URLService) http.Handler {
 	r := chi.NewRouter()
 
-	r.Post("/", service.postMethod)
-	r.Get("/{id}", service.getMethod)
+	r.Post("/", service.shortenText)
+	r.Post("/api/shorten", service.shortenJSON)
+	r.Get("/{id}", service.redirect)
 
 	r.NotFound(badRequest)
 	r.MethodNotAllowed(badRequest)

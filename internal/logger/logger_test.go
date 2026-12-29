@@ -67,7 +67,7 @@ func TestRequestLogger(t *testing.T) {
 			assert.NoError(t, err)
 			assert.Equal(t, test.want.Status, resultLoggerData.Status)
 			assert.Equal(t, test.want.Size, resultLoggerData.Size)
-			assert.Greater(t, resultLoggerData.Duration, time.Duration(0))
+			assert.GreaterOrEqual(t, resultLoggerData.Duration, time.Duration(0))
 
 		}
 

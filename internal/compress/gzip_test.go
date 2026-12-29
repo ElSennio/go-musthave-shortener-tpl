@@ -111,6 +111,18 @@ func TestGzipMiddleWareCompress(t *testing.T) {
 				clientBody:      `http://localhost:8080/abc`,
 			},
 		},
+		{
+			name:           "don't compress JSON response when client rejects gzip with q=0",
+			acceptEncoding: "gzip;q=0",
+			contentType:    "application/json",
+			serverBody:     `{"result":"http://localhost:8080/abc"}`,
+			makeCompress:   false,
+			want: clientWant{
+				status:          http.StatusOK,
+				contentEncoding: "",
+				clientBody:      `{"result":"http://localhost:8080/abc"}`,
+			},
+		},
 	}
 
 	for _, test := range tests {

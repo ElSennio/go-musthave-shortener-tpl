@@ -4,6 +4,7 @@ import (
 	"compress/gzip"
 	"io"
 	"net/http"
+	"strconv"
 	"strings"
 )
 
@@ -73,6 +74,25 @@ func (c *CompressReader) Close() error {
 	return c.gzipReader.Close()
 }
 
+func acceptsGzip(header string) bool {
+	for _, part := range strings.Split(header, ",") {
+		name, params, _ := strings.Cut(part, ";")
+		if !strings.EqualFold(strings.TrimSpace(name), "gzip") {
+			continue
+		}
+
+		for _, param := range strings.Split(params, ";") {
+			k, v, ok := strings.Cut(param, "=")
+			if ok && strings.EqualFold(strings.TrimSpace(k), "q") {
+				q, err := strconv.ParseFloat(strings.TrimSpace(v), 64)
+				return err == nil && q > 0
+			}
+		}
+		return true
+	}
+	return false
+}
+
 func GzipMiddleware(next http.Handler) http.Handler {
 	f := func(w http.ResponseWriter, r *http.Request) {
 
@@ -100,7 +120,7 @@ func GzipMiddleware(next http.Handler) http.Handler {
 		ow := w
 
 		acceptEncoing := r.Header.Get("Accept-Encoding")
-		supportsGzip := strings.Contains(acceptEncoing, "gzip")
+		supportsGzip := acceptsGzip(acceptEncoing)
 
 		if supportsGzip {
 			// оборачиваем оригинальный http.ResponseWriter новым с поддержкой сжатия

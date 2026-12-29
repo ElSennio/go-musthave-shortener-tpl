@@ -5,6 +5,7 @@ import (
 	"encoding/base64"
 	"fmt"
 	"io"
+	"mime"
 	"net/http"
 	"net/url"
 	"strings"
@@ -105,6 +106,13 @@ type resultJSONBodyType struct {
 }
 
 func (service *URLService) shortenJSON(res http.ResponseWriter, req *http.Request) {
+	mediaType, _, err := mime.ParseMediaType(req.Header.Get("Content-Type"))
+	isGzipType := mediaType == "application/x-gzip" && strings.Contains(req.Header.Get("Content-Encoding"), "gzip")
+	if err != nil || (mediaType != "application/json" && !isGzipType) {
+		http.Error(res, "Unsupported Media Type", http.StatusUnsupportedMediaType)
+		return
+	}
+
 	var jsonReqBody requestJSONBodyType
 
 	if err := json.NewDecoder(req.Body).Decode(&jsonReqBody); err != nil {

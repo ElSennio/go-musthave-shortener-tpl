@@ -357,11 +357,12 @@ func TestShortenJSON(t *testing.T) {
 	}
 
 	tests := []struct {
-		name        string
-		requestBody string
-		initialURLs map[string]string
-		idGenerator func() (string, error)
-		want        want
+		name               string
+		requestContentType string
+		requestBody        string
+		initialURLs        map[string]string
+		idGenerator        func() (string, error)
+		want               want
 	}{
 		{
 			name:        "add new item in map",
@@ -436,6 +437,32 @@ func TestShortenJSON(t *testing.T) {
 				body:        "Empty URL\n",
 			},
 		},
+		{
+			name:               "unsupported content type returns 415",
+			requestContentType: "text/plain",
+			requestBody:        `{"url": "https://practicum.yandex.ru/"}`,
+			initialURLs:        map[string]string{},
+			idGenerator:        func() (string, error) { return "abc123", nil },
+			want: want{
+				code:        http.StatusUnsupportedMediaType,
+				contentType: "text/plain; charset=utf-8",
+				urls:        map[string]string{},
+				body:        "Unsupported Media Type\n",
+			},
+		},
+		{
+			name:               "invalid json with valid content type returns 400",
+			requestContentType: "application/json",
+			requestBody:        `{"url": "https://practicum.yandex.ru/"`,
+			initialURLs:        map[string]string{},
+			idGenerator:        func() (string, error) { return "abc123", nil },
+			want: want{
+				code:        http.StatusBadRequest,
+				contentType: "text/plain; charset=utf-8",
+				urls:        map[string]string{},
+				body:        "unexpected EOF\n",
+			},
+		},
 	}
 
 	for _, test := range tests {
@@ -446,6 +473,12 @@ func TestShortenJSON(t *testing.T) {
 			router := NewRouter(service)
 
 			req := httptest.NewRequest(http.MethodPost, "http://localhost:8080/api/shorten", strings.NewReader(test.requestBody))
+			contentType := test.requestContentType
+			if contentType == "" {
+				contentType = "application/json"
+			}
+			req.Header.Set("Content-Type", contentType)
+
 			w := httptest.NewRecorder()
 
 			router.ServeHTTP(w, req)
@@ -506,6 +539,9 @@ func TestInvalidURL(t *testing.T) {
 			router := NewRouter(service)
 
 			req := httptest.NewRequest(http.MethodPost, test.endpoint, strings.NewReader(test.invalidURL))
+			if test.endpoint == endpoints[1] {
+				req.Header.Set("Content-Type", "application/json")
+			}
 			w := httptest.NewRecorder()
 
 			router.ServeHTTP(w, req)

@@ -74,6 +74,7 @@ func NewFileStorage(fileName string, storage URLStorage) (*FileStorage, error) {
 		if errors.Is(err, io.EOF) {
 			break
 		} else if err != nil {
+			_ = file.Close()
 			return nil, err
 		}
 

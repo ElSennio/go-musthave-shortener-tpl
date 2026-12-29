@@ -20,22 +20,18 @@ func Load() (Config, error) {
 	flag.StringVar(&cfg.FileStoragePath, "f", "short_urls.json", "Path to file with the shorten URLs")
 	flag.Parse()
 
-	// addtional Config object to check whether environment variable are set
-	// rewrite parameters of the main Config object in that case
 	var envFlags Config
 	err := env.Parse(&envFlags)
 	if err != nil {
 		return Config{}, err
 	}
 
-	if envFlags.ServerAddress != "" {
-		cfg.ServerAddress = envFlags.ServerAddress
+	if addr, ok := os.LookupEnv("SERVER_ADDRESS"); ok {
+		cfg.ServerAddress = addr
 	}
-	if envFlags.BaseURL != "" {
-		cfg.BaseURL = envFlags.BaseURL
+	if baseURL, ok := os.LookupEnv("BASE_URL"); ok {
+		cfg.BaseURL = baseURL
 	}
-
-	// this is only in case when we use -f=""
 	if path, ok := os.LookupEnv("FILE_STORAGE_PATH"); ok {
 		cfg.FileStoragePath = path
 	}
